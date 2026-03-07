@@ -10,6 +10,11 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 
+permissions:
+  statuses: write    # Required for commit status
+  contents: read
+  pull-requests: read
+
 jobs:
   risk-check:
     runs-on: ubuntu-latest
@@ -18,6 +23,8 @@ jobs:
         with:
           api-key: ${{ secrets.MERGESHIELD_API_KEY }}
 ```
+
+> **Note:** No `actions/checkout` step is needed — the action sends PR metadata to the MergeShield API, which fetches the diff using the provided GitHub token.
 
 ## Inputs
 
@@ -32,13 +39,29 @@ jobs:
 
 ## Outputs
 
-| Output | Description |
-|--------|-------------|
-| `risk-score` | Overall risk score (0-100) |
-| `risk-level` | Risk level: `low`, `medium`, `high`, or `critical` |
-| `analysis-id` | Analysis ID for API lookups |
-| `analysis-url` | Link to the full analysis on the MergeShield dashboard |
-| `status` | Analysis status: `completed`, `failed`, or `timeout` |
+| Output | Description | Set on |
+|--------|-------------|--------|
+| `risk-score` | Overall risk score (0-100) | `completed` |
+| `risk-level` | Risk level: `low`, `medium`, `high`, or `critical` | `completed` |
+| `analysis-id` | Analysis ID for API lookups | `completed` |
+| `analysis-url` | Link to the full analysis on the MergeShield dashboard | `completed` |
+| `summary` | AI-generated summary of the risk findings | `completed` |
+| `status` | Analysis status: `completed`, `failed`, or `timeout` | Always |
+
+> **Note:** `risk-score`, `risk-level`, `analysis-id`, `analysis-url`, and `summary` are only set when status is `completed`. Use `fail-on-error: false` with `steps.<id>.outputs.status` to handle all cases.
+
+## Permissions
+
+The action needs the following GitHub token permissions:
+
+```yaml
+permissions:
+  statuses: write    # To set commit status (mergeshield/risk-check)
+  contents: read     # To read repository data
+  pull-requests: read # To access PR metadata
+```
+
+If your repository or organization uses restrictive default permissions, add the `permissions` block to your workflow file.
 
 ## Setup
 
@@ -95,7 +118,7 @@ jobs:
 2. **Analysis**: Claude AI evaluates the code changes across 6 risk dimensions (complexity, security, blast radius, test coverage, breaking changes, and dependency risk)
 3. **Score**: A risk score (0-100) is computed with a risk level (low/medium/high/critical)
 4. **Status**: A commit status (`mergeshield/risk-check`) is set on the PR with pass/fail based on your threshold
-5. **Summary**: A GitHub Actions job summary table is written with the results
+5. **Summary**: A GitHub Actions job summary table is written with the results and AI summary
 
 ## Risk Dimensions
 

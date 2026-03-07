@@ -21,13 +21,13 @@ interface TriggerResult {
 interface AnalysisResult {
   id: string;
   status: string;
-  overallScore: number;
-  complexityScore: number;
-  securityScore: number;
-  blastRadiusScore: number;
-  testCoverageScore: number;
-  breakingChangeScore: number;
-  summary: string;
+  overallScore: number | null;
+  complexityScore: number | null;
+  securityScore: number | null;
+  blastRadiusScore: number | null;
+  testCoverageScore: number | null;
+  breakingChangeScore: number | null;
+  summary: string | null;
 }
 
 /**
@@ -39,6 +39,21 @@ export class MergeShieldClient {
     private baseUrl: string,
     private apiKey: string
   ) {}
+
+  /**
+   * Read the error message from an API error response.
+   * Returns a human-readable message string.
+   */
+  private async readErrorMessage(
+    response: Response
+  ): Promise<string> {
+    try {
+      const body = await response.json();
+      return (body as any)?.error?.message || response.statusText;
+    } catch {
+      return response.statusText;
+    }
+  }
 
   /**
    * Trigger a PR risk analysis.
@@ -55,13 +70,11 @@ export class MergeShieldClient {
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      const message =
-        (error as any)?.error?.message || response.statusText;
+      const message = await this.readErrorMessage(response);
 
       if (response.status === 402) {
         throw new Error(
-          `Analysis quota exceeded. Upgrade your plan at https://mergeshield.dev/dashboard/settings`
+          `${message}. Upgrade your plan at https://mergeshield.dev/dashboard/settings`
         );
       }
 
@@ -84,7 +97,10 @@ export class MergeShieldClient {
     });
 
     if (!response.ok) {
-      throw new Error(`Get analysis failed (${response.status})`);
+      const message = await this.readErrorMessage(response);
+      throw new Error(
+        `Get analysis failed (${response.status}): ${message}`
+      );
     }
 
     const json = (await response.json()) as { data: AnalysisResult };

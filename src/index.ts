@@ -13,9 +13,20 @@ async function run(): Promise<void> {
       10
     );
     const timeout = parseInt(core.getInput("timeout") || "300", 10);
-    const failOnError = core.getInput("fail-on-error") !== "false";
+    const failOnError =
+      core.getInput("fail-on-error").toLowerCase() !== "false";
     const token =
       core.getInput("github-token") || process.env.GITHUB_TOKEN || "";
+
+    // Validate parsed inputs
+    if (isNaN(riskThreshold) || riskThreshold < 0 || riskThreshold > 100) {
+      throw new Error(
+        "risk-threshold must be a number between 0 and 100"
+      );
+    }
+    if (isNaN(timeout) || timeout <= 0) {
+      throw new Error("timeout must be a positive number of seconds");
+    }
 
     const context = github.context;
 
@@ -25,14 +36,24 @@ async function run(): Promise<void> {
       return;
     }
 
+    // Validate repository payload
+    const repoFullName = context.payload.repository?.full_name;
+    const repoId = context.payload.repository?.id;
+    if (!repoFullName || !repoId) {
+      core.setFailed(
+        "Unable to determine repository. Is this running on a pull_request event?"
+      );
+      return;
+    }
+
     const pr = context.payload.pull_request;
     const client = new MergeShieldClient(apiUrl, apiKey);
 
     // Step 1: Trigger analysis
     core.info(`🔍 Triggering risk analysis for PR #${pr.number}...`);
     const trigger = await client.triggerAnalysis({
-      repositoryFullName: context.payload.repository?.full_name || "",
-      repositoryId: context.payload.repository?.id || 0,
+      repositoryFullName: repoFullName,
+      repositoryId: repoId,
       prNumber: pr.number,
       prTitle: pr.title || `PR #${pr.number}`,
       prAuthor: pr.user?.login || "",
@@ -50,21 +71,43 @@ async function run(): Promise<void> {
     const pollInterval = 5000; // 5 seconds
     let analysis: Awaited<ReturnType<typeof client.getAnalysis>> | null =
       null;
+    let consecutiveErrors = 0;
 
     while (Date.now() - startTime < timeout * 1000) {
       await sleep(pollInterval);
 
       try {
         analysis = await client.getAnalysis(trigger.analysisId);
-      } catch {
-        // Transient fetch error, keep polling
-        core.debug("Poll failed, retrying...");
+        consecutiveErrors = 0; // Reset on success
+      } catch (pollErr) {
+        consecutiveErrors++;
+        const errMsg =
+          pollErr instanceof Error ? pollErr.message : String(pollErr);
+
+        if (consecutiveErrors >= 3) {
+          core.warning(`Poll failed (attempt ${consecutiveErrors}): ${errMsg}`);
+        } else {
+          core.debug(`Poll failed (attempt ${consecutiveErrors}): ${errMsg}`);
+        }
+
+        // After 10 consecutive failures, give up
+        if (consecutiveErrors >= 10) {
+          const msg = `Polling failed after ${consecutiveErrors} consecutive errors. Last error: ${errMsg}`;
+          if (failOnError) {
+            core.setFailed(msg);
+          } else {
+            core.warning(msg);
+          }
+          core.setOutput("status", "failed");
+          return;
+        }
         continue;
       }
 
       if (analysis.status === "completed") {
+        const score = analysis.overallScore ?? 0;
         core.info(
-          `✅ Analysis completed: ${analysis.overallScore}/100 (${getRiskLevel(analysis.overallScore)})`
+          `✅ Analysis completed: ${score}/100 (${getRiskLevel(score)})`
         );
         break;
       }
@@ -96,7 +139,7 @@ async function run(): Promise<void> {
     }
 
     // Step 3: Set outputs
-    const riskScore = analysis.overallScore;
+    const riskScore = analysis.overallScore ?? 0;
     const riskLevel = getRiskLevel(riskScore);
     // Derive dashboard URL from API URL
     const dashboardUrl = apiUrl
@@ -108,21 +151,29 @@ async function run(): Promise<void> {
     core.setOutput("risk-level", riskLevel);
     core.setOutput("analysis-id", trigger.analysisId);
     core.setOutput("analysis-url", analysisUrl);
+    core.setOutput("summary", analysis.summary || "");
     core.setOutput("status", "completed");
 
     // Step 4: Write job summary
+    const summaryLines = [
+      [
+        { header: true, data: "Metric" },
+        { header: true, data: "Value" },
+      ],
+      ["Risk Score", `${riskScore}/100`],
+      ["Risk Level", riskLevel.toUpperCase()],
+      ["Threshold", `${riskThreshold}`],
+      ["Result", riskScore >= riskThreshold ? "❌ FAILED" : "✅ PASSED"],
+    ];
+
+    // Include AI summary if available
+    if (analysis.summary) {
+      summaryLines.push(["Summary", analysis.summary]);
+    }
+
     await core.summary
       .addHeading("MergeShield Risk Analysis", 2)
-      .addTable([
-        [
-          { header: true, data: "Metric" },
-          { header: true, data: "Value" },
-        ],
-        ["Risk Score", `${riskScore}/100`],
-        ["Risk Level", riskLevel.toUpperCase()],
-        ["Threshold", `${riskThreshold}`],
-        ["Result", riskScore >= riskThreshold ? "❌ FAILED" : "✅ PASSED"],
-      ])
+      .addTable(summaryLines)
       .addLink("View Full Analysis →", analysisUrl)
       .write();
 
@@ -130,9 +181,7 @@ async function run(): Promise<void> {
     if (token) {
       try {
         const octokit = github.getOctokit(token);
-        const [statusOwner, statusRepo] = (
-          context.payload.repository?.full_name || ""
-        ).split("/");
+        const [statusOwner, statusRepo] = repoFullName.split("/");
         const sha = pr.head?.sha || context.sha;
         const passed = riskScore < riskThreshold;
         await octokit.rest.repos.createCommitStatus({
