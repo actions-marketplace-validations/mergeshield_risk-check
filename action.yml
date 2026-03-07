@@ -1,0 +1,47 @@
+name: 'MergeShield Risk Check'
+description: 'AI-powered risk analysis for pull requests. Analyzes code changes using Claude AI and provides a risk score with pass/fail status.'
+author: 'MergeShield'
+branding:
+  icon: 'shield'
+  color: 'green'
+
+inputs:
+  api-key:
+    description: 'MergeShield API key (msk_... format). Create one at https://mergeshield.dev/dashboard/settings'
+    required: true
+  github-token:
+    description: 'GitHub token for PR data access. Defaults to the automatic GITHUB_TOKEN.'
+    required: false
+    default: '${{ github.token }}'
+  api-url:
+    description: 'MergeShield API URL'
+    required: false
+    default: 'https://api.mergeshield.dev'
+  risk-threshold:
+    description: 'Risk score threshold (0-100). Scores at or above this value will fail the check.'
+    required: false
+    default: '50'
+  timeout:
+    description: 'Maximum wait time in seconds for analysis to complete'
+    required: false
+    default: '300'
+  fail-on-error:
+    description: 'Whether to fail the workflow if the analysis encounters an error'
+    required: false
+    default: 'true'
+
+outputs:
+  risk-score:
+    description: 'The overall risk score (0-100)'
+  risk-level:
+    description: 'The risk level (low, medium, high, critical)'
+  analysis-id:
+    description: 'The analysis ID for the full report'
+  analysis-url:
+    description: 'URL to the full analysis on the MergeShield dashboard'
+  status:
+    description: 'The analysis status (completed, failed, timeout)'
+
+runs:
+  using: 'node20'
+  main: 'dist/index.js'
