@@ -18,6 +18,10 @@ async function run(): Promise<void> {
     const token =
       core.getInput("github-token") || process.env.GITHUB_TOKEN || "";
 
+    // Mask secrets to prevent leaking in logs
+    core.setSecret(apiKey);
+    if (token) core.setSecret(token);
+
     // Validate parsed inputs
     if (isNaN(riskThreshold) || riskThreshold < 0 || riskThreshold > 100) {
       throw new Error(

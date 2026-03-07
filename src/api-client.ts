@@ -27,6 +27,7 @@ interface AnalysisResult {
   blastRadiusScore: number | null;
   testCoverageScore: number | null;
   breakingChangeScore: number | null;
+  dependencyRiskScore: number | null;
   summary: string | null;
 }
 

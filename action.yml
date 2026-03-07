@@ -1,5 +1,5 @@
 name: 'MergeShield Risk Check'
-description: 'AI-powered risk analysis for pull requests. Analyzes code changes using Claude AI and provides a risk score with pass/fail status.'
+description: 'AI-powered risk analysis for pull requests. Provides risk scores with pass/fail CI status.'
 author: 'MergeShield'
 branding:
   icon: 'shield'
