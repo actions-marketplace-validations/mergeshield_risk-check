@@ -1,6 +1,23 @@
-# MergeShield Risk Check
+<p align="center">
+  <img src="https://mergeshield.dev/logo.svg" alt="MergeShield" width="60" height="60" />
+</p>
 
-AI-powered risk analysis for pull requests. Analyzes code changes using Claude AI and provides a risk score with pass/fail CI status.
+<h3 align="center">MergeShield Risk Check</h3>
+
+<p align="center">
+  AI-powered risk analysis for pull requests — a GitHub Action by <a href="https://mergeshield.dev">MergeShield</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mergeshield/risk-check/releases"><img src="https://img.shields.io/github/v/release/mergeshield/risk-check?style=flat-square&color=34d399" alt="Release" /></a>
+  <a href="https://github.com/mergeshield/risk-check/blob/main/LICENSE"><img src="https://img.shields.io/github/license/mergeshield/risk-check?style=flat-square&color=34d399" alt="License" /></a>
+  <a href="https://mergeshield.dev"><img src="https://img.shields.io/badge/website-mergeshield.dev-34d399?style=flat-square" alt="Website" /></a>
+  <a href="https://mergeshield.dev/docs?tab=action"><img src="https://img.shields.io/badge/docs-API%20Reference-34d399?style=flat-square" alt="Docs" /></a>
+</p>
+
+---
+
+Analyzes code changes using Claude AI and provides a risk score with pass/fail CI status across 6 dimensions: complexity, security, blast radius, test coverage, breaking changes, and dependency risk.
 
 ## Quick Start
 
@@ -33,7 +50,7 @@ jobs:
 | `api-key` | Yes | — | MergeShield API key (`msk_...` format) |
 | `github-token` | No | `${{ github.token }}` | GitHub token for PR data access |
 | `api-url` | No | `https://api.mergeshield.dev` | MergeShield API URL |
-| `risk-threshold` | No | `50` | Risk score threshold (0-100). Scores ≥ this fail the check |
+| `risk-threshold` | No | `50` | Risk score threshold (0-100). Scores >= this fail the check |
 | `timeout` | No | `300` | Max wait time in seconds for analysis |
 | `fail-on-error` | No | `true` | Fail the workflow if analysis errors |
 
@@ -66,8 +83,8 @@ If your repository or organization uses restrictive default permissions, add the
 ## Setup
 
 1. **Create an account** at [mergeshield.dev](https://mergeshield.dev)
-2. **Generate an API key** in [Dashboard → Settings](https://mergeshield.dev/dashboard/settings)
-3. **Add the secret** to your repo: Settings → Secrets → `MERGESHIELD_API_KEY`
+2. **Generate an API key** in [Dashboard > Settings](https://mergeshield.dev/dashboard/settings)
+3. **Add the secret** to your repo: Settings > Secrets > `MERGESHIELD_API_KEY`
 4. **Add the workflow** file above to `.github/workflows/`
 
 ## Advanced Usage
@@ -99,7 +116,7 @@ If your repository or organization uses restrictive default permissions, add the
         owner: context.repo.owner,
         repo: context.repo.repo,
         issue_number: context.issue.number,
-        body: `⚠️ Critical risk detected (${steps.risk.outputs.risk-score}/100). [View analysis](${steps.risk.outputs.analysis-url})`
+        body: `Warning: Critical risk detected (${steps.risk.outputs.risk-score}/100). [View analysis](${steps.risk.outputs.analysis-url})`
       })
 ```
 
@@ -115,7 +132,7 @@ If your repository or organization uses restrictive default permissions, add the
 ## How It Works
 
 1. **Trigger**: When a PR is opened or updated, the action sends the PR details to the MergeShield API
-2. **Analysis**: Claude AI evaluates the code changes across 6 risk dimensions (complexity, security, blast radius, test coverage, breaking changes, and dependency risk)
+2. **Analysis**: Claude AI evaluates the code changes across 6 risk dimensions
 3. **Score**: A risk score (0-100) is computed with a risk level (low/medium/high/critical)
 4. **Status**: A commit status (`mergeshield/risk-check`) is set on the PR with pass/fail based on your threshold
 5. **Summary**: A GitHub Actions job summary table is written with the results and AI summary
@@ -124,17 +141,18 @@ If your repository or organization uses restrictive default permissions, add the
 
 | Dimension | What It Measures |
 |-----------|-----------------|
-| Complexity | Code complexity, cognitive load, refactoring scope |
-| Security | Auth changes, secrets, injection vectors, permissions |
-| Blast Radius | How many systems/users are affected by the change |
-| Test Coverage | Whether tests exist for the changes |
-| Breaking Changes | API changes, schema migrations, config changes |
-| Dependency Risk | New/updated dependencies, supply chain concerns |
+| **Complexity** | Code complexity, cognitive load, refactoring scope |
+| **Security** | Auth changes, secrets, injection vectors, permissions |
+| **Blast Radius** | How many systems/users are affected by the change |
+| **Test Coverage** | Whether tests exist for the changes |
+| **Breaking Changes** | API changes, schema migrations, config changes |
+| **Dependency Risk** | New/updated dependencies, supply chain concerns |
 
 ## Links
 
 - [Documentation](https://mergeshield.dev/docs?tab=action)
 - [Dashboard](https://mergeshield.dev/dashboard)
+- [Guides](https://mergeshield.dev/guides)
 - [Pricing](https://mergeshield.dev/#pricing)
 
 ## License
